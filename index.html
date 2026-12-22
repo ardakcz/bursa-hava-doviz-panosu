@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bursa Canlı Hava &amp; Döviz Panosu | Hafta 11 Veri Uygulaması</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f3f6f9; color: #1a222d; line-height: 1.5; }
+    .kapsayici { width: min(100% - 1.5rem, 860px); margin: 1.5rem auto; }
+    header { background: #1e3a5f; color: #fff; padding: 1.5rem; border-radius: 14px; margin-bottom: 1.25rem; }
+    header h1 { margin: 0 0 0.3rem; font-size: 1.5rem; }
+    .izgara { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+    .kart { background: #fff; border: 1px solid #d9e2ec; border-radius: 14px; padding: 1.25rem; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+    .deger { font-size: 2rem; font-weight: 800; color: #1e3a5f; margin: 0.4rem 0; }
+    .durum { padding: 0.65rem 0.9rem; border-radius: 8px; font-size: 0.9rem; font-weight: 600; }
+    .yukleniyor { background: #e0f2fe; color: #075985; }
+    .hata { background: #fee2e2; color: #991b1b; }
+    button { margin-top: 0.75rem; padding: 0.6rem 1.1rem; border: none; border-radius: 8px; background: #1e3a5f; color: #fff; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="kapsayici">
+    <header>
+      <h1>Bursa Canlı Hava &amp; Döviz Panosu</h1>
+      <p>Yapay Zekâya Giriş — Hafta 11 Ücretsiz API Veri Uygulaması (Arda Kaçmaz)</p>
+    </header>
+
+    <div class="izgara">
+      <section class="kart" aria-live="polite">
+        <h2>🌤️ Bursa Hava Durumu (Open-Meteo)</h2>
+        <div id="hava-durum" class="durum yukleniyor">Hava verisi yükleniyor...</div>
+        <div id="hava-icerik" hidden>
+          <div class="deger" id="sicaklik"></div>
+          <p id="ruzgar"></p>
+        </div>
+        <button type="button" id="hava-yenile">Yenile</button>
+      </section>
+
+      <section class="kart" aria-live="polite">
+        <h2>💱 Güncel Döviz Kurları (Frankfurter API)</h2>
+        <div id="doviz-durum" class="durum yukleniyor">Döviz kurları yükleniyor...</div>
+        <div id="doviz-icerik" hidden>
+          <div class="deger" id="eur-try"></div>
+          <p id="usd-try"></p>
+        </div>
+        <button type="button" id="doviz-yenile">Yenile</button>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    async function havaGetir() {
+      const durum = document.getElementById('hava-durum');
+      const icerik = document.getElementById('hava-icerik');
+      durum.hidden = false; icerik.hidden = true;
+      durum.className = 'durum yukleniyor';
+      durum.textContent = 'Hava verisi yükleniyor...';
+      try {
+        const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=40.1885&longitude=29.0610&current=temperature_2m,wind_speed_10m');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const veri = await res.json();
+        document.getElementById('sicaklik').textContent = veri.current.temperature_2m + ' °C';
+        document.getElementById('ruzgar').textContent = 'Rüzgâr Hızı: ' + veri.current.wind_speed_10m + ' km/sa (Bursa)';
+        durum.hidden = true; icerik.hidden = false;
+      } catch (err) {
+        durum.className = 'durum hata';
+        durum.textContent = 'Hava verisi alınamadı: ' + err.message + '. Tekrar deneyin.';
+      }
+    }
+
+    async function dovizGetir() {
+      const durum = document.getElementById('doviz-durum');
+      const icerik = document.getElementById('doviz-icerik');
+      durum.hidden = false; icerik.hidden = true;
+      durum.className = 'durum yukleniyor';
+      durum.textContent = 'Döviz kurları yükleniyor...';
+      try {
+        const [eurRes, usdRes] = await Promise.all([
+          fetch('https://api.frankfurter.app/latest?from=EUR&to=TRY'),
+          fetch('https://api.frankfurter.app/latest?from=USD&to=TRY')
+        ]);
+        if (!eurRes.ok || !usdRes.ok) throw new Error('API erişim hatası');
+        const eur = await eurRes.json();
+        const usd = await usdRes.json();
+        document.getElementById('eur-try').textContent = '1 EUR = ' + eur.rates.TRY.toFixed(2) + ' TL';
+        document.getElementById('usd-try').textContent = '1 USD = ' + usd.rates.TRY.toFixed(2) + ' TL (' + eur.date + ')';
+        durum.hidden = true; icerik.hidden = false;
+      } catch (err) {
+        durum.className = 'durum hata';
+        durum.textContent = 'Döviz verisi alınamadı: ' + err.message + '. Tekrar deneyin.';
+      }
+    }
+
+    document.getElementById('hava-yenile').addEventListener('click', havaGetir);
+    document.getElementById('doviz-yenile').addEventListener('click', dovizGetir);
+    havaGetir();
+    dovizGetir();
+  </script>
+</body>
+</html>
